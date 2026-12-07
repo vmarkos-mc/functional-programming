@@ -1,6 +1,7 @@
 module Party where
 
 import Employee
+import Data.Tree ( Tree(Node) )
 import qualified Control.Applicative as X
 
 glCons :: Employee -> GuestList -> GuestList
@@ -29,3 +30,37 @@ It is trivial to verify that:
 
 So, the set of all lists of type a, L(a), is a Monoid.
 -}
+
+{-
+If we want to declare that a list is an instance of Semigroup:
+
+instance Semigroup List where
+    <> = ++
+-}
+
+instance Semigroup GuestList where
+    (<>) (GL l1 f1) (GL l2 f2) = GL (l1 ++ l2) (f1 + f2)
+
+instance Monoid GuestList where
+    mempty = GL [] 0
+
+moreFun :: GuestList -> GuestList -> GuestList
+moreFun a b = if compare a b == GT then a else b
+
+
+treeFold :: Monoid b => (a -> [b] -> b) -> [b] -> Tree a -> b
+treeFold bind acc (Node x subF) = foldr (<>) mempty
+    $ (bind x acc) : (map (treeFold bind acc) subF)
+
+
+nextLevel :: Employee -> [(GuestList, GuestList)] -> (GuestList, GuestList)
+nextLevel boss@(Emp _ f) gls = (
+    -- Keep boss, drop sub-bosses
+    glCons boss (foldr (<>) mempty (map snd gls))
+    -- Drop boss, keep sub-bosses
+    , foldr (<>) mempty (map fst gls)
+    )
+
+
+maxFun :: Tree Employee -> GuestList
+maxFun = (uncurry moreFun) . (treeFold nextLevel [])

@@ -34,7 +34,7 @@ testCompany
 testCompany2 :: Tree Employee
 testCompany2
   = Node (Emp "Stan" 9)
-    [ Node (Emp "Bob" 3) -- (8, 8)
+    [ Node (Emp "Bob" 3) -- (9, 8)
       [ Node (Emp "Joe" 5) -- (5, 6)
         [ Node (Emp "John" 1) [] -- (1, 0)
         , Node (Emp "Sue" 5) [] -- (5, 0)
@@ -45,6 +45,16 @@ testCompany2
       [ Node (Emp "Sam" 4) [] -- (4, 0)
       ]
     ]
+
+testCompany3 :: Tree Employee
+testCompany3
+  = Node (Emp "Sarah" 17) -- (17, 4)
+    [ Node (Emp "Sam" 4) [] -- (4, 0)
+    ]
+
+testCompany4 :: Tree Employee
+testCompany4
+  = Node (Emp "Sarah" 17) [] -- (17, 4)
 
 -- A type to store a list of guests and their total fun score.
 data GuestList = GL [Employee] Fun
