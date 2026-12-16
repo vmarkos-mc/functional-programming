@@ -58,7 +58,7 @@ testCompany4
 
 -- A type to store a list of guests and their total fun score.
 data GuestList = GL [Employee] Fun
-  deriving (Show, Eq)
+  deriving (Eq)
 
 -- In this part we declare that GuestList is an instance of Ord, i.e.,
 -- we can compare GuestLists. To do so, we need to implement:

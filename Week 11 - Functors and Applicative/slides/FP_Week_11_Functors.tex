@@ -1,0 +1,282 @@
+% !TeX TS-program = xelatex
+\documentclass[aspectratio=169, 12pt, xcolor=table]{beamer}
+\usefonttheme{professionalfonts}
+\usefonttheme{serif}
+\usepackage[T1]{fontenc}
+\usepackage{fontspec-xetex}
+
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{subcaption}
+
+\usepackage{siunitx-v2}
+
+\setmainfont{Lato}
+
+%\PassOptionsToPackage[more=table]{xcolor}
+
+% Local configuration
+\renewcommand{\figurename}{}
+\DeclareCaptionFormat{custom}
+{%
+	\tiny #3
+}
+\captionsetup{format=custom}
+
+% Title stuff
+\title{Functional Programming}
+\subtitle{An Introduction using Haskell}
+\date{Week 11}
+\author{Vassilis Markos, Mediterranean College}
+
+\usetheme{streamline}
+%\usepackage{/theme/beamerthemestreamline}
+
+% Local Commands
+\newcommand{\ohref}[1]{\href{#1}{\texttt{#1}}}
+\def\sms#1{\smsgo#1\relax}
+\def\smsgo#1.#2\relax{#1.{\scriptsize #2}}
+
+\newcommand{\abs}[1]{{\left|{#1}\right|}}
+
+% Code listings
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{magenta},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\scriptsize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2
+}
+
+\lstset{style=mystyle}
+
+\begin{document}
+	
+	\begin{frame}
+		\titlepage
+	\end{frame}
+	
+	\begin{frame}{Contents}
+		\tableofcontents
+	\end{frame}
+	
+	\section{Functors}
+	
+	% Slide 1: Motivation - Generalizing map
+	\begin{frame}[fragile]{Generalizing \texttt{map}}
+		We already know how to transform elements inside a list:
+		\begin{lstlisting}[language=Haskell]
+map :: (a -> b) -> [a] -> [b]
+\end{lstlisting}
+		
+		What if our data lives inside a different \textbf{context} (e.g., failure, I/O, trees)?
+		\begin{lstlisting}[language=Haskell]
+maybeMap :: (a -> b) -> Maybe a -> Maybe b
+maybeMap _ Nothing  = Nothing
+maybeMap f (Just x) = Just (f x)
+
+treeMap :: (a -> b) -> Tree a -> Tree b
+treeMap f (Leaf x)     = Leaf (f x)
+treeMap f (Node l x r) = Node (treeMap f l) (f x) (treeMap f r)
+\end{lstlisting}
+		\pause
+		Writing a custom \texttt{*Map} for every type constructor is repetitive. We want a single interface!
+	\end{frame}
+	
+	% Slide 2: The Functor Type Class
+	\begin{frame}[fragile]{The \texttt{Functor} Type Class}
+		A \texttt{Functor} is any type constructor \texttt{f} that supports applying a normal function to a value inside a context.
+		\begin{lstlisting}[language=Haskell]
+class Functor f where
+fmap :: (a -> b) -> f a -> f b
+
+-- Infix operator synonym (very common in practice!)
+(<$>) :: Functor f => (a -> b) -> f a -> f b
+(<$>) = fmap
+\end{lstlisting}
+		
+		\textbf{Examples:}
+		\begin{lstlisting}[language=Haskell]
+(+1) <$> Just 5          -- Just 6
+(*2) <$> [1, 2, 3]       -- [2, 4, 6]
+reverse <$> getLine      -- IO String (reads line, reverses it)
+\end{lstlisting}
+	\end{frame}
+	
+	% Slide 3: Functor Laws
+	\begin{frame}[fragile]{\texttt{Functor} Laws (Sanity Checks)}
+		Like \texttt{Semigroup} and \texttt{Monoid}, valid \texttt{Functor} instances must preserve the structure of the container:
+		
+		\begin{enumerate}
+			\item \textbf{Identity:} Mapping \texttt{id} does nothing.
+			\begin{lstlisting}[language=Haskell]
+fmap id == id
+\end{lstlisting}
+			
+			\item \textbf{Composition:} Mapping two functions in sequence equals mapping their composition.
+			\begin{lstlisting}[language=Haskell]
+fmap (f . g) == fmap f . fmap g
+\end{lstlisting}
+		\end{enumerate}
+		
+		\textbf{Rule of thumb:} \texttt{fmap} changes the \emph{values}, never the \emph{shape} (e.g., never turns \texttt{Just} into \texttt{Nothing} or alters list length).
+	\end{frame}
+	
+	% Slide 4: The Limitation of Functor
+	\begin{frame}[fragile]{The Limitation of \texttt{Functor}}
+		\texttt{fmap} works great for 1-argument functions. What about 2-argument functions like \texttt{(+)}?
+		\begin{lstlisting}[language=Haskell]
+(+) <$> Just 3
+-- Result: Just (+3)
+-- Type:   Maybe (Int -> Int)
+\end{lstlisting}
+		\pause
+		We now have a \textbf{function trapped inside a context}!
+		\begin{itemize}
+			\item We cannot use \texttt{fmap} to apply \texttt{Just (+3)} to \texttt{Just 5}.
+			\item \texttt{fmap} expects a pure function \texttt{(a -> b)}, not \texttt{f (a -> b)}.
+		\end{itemize}
+	\end{frame}
+
+	\section{Applicative}
+	
+	\sectionframe
+	
+	% Slide 5: Enter Applicative
+	\begin{frame}[fragile]{The \texttt{Applicative} Type Class}
+		\texttt{Applicative} lets us apply a wrapped function to a wrapped value:
+		\begin{lstlisting}[language=Haskell]
+class Functor f => Applicative f where
+pure  :: a -> f a
+(<*>) :: f (a -> b) -> f a -> f b
+\end{lstlisting}
+		
+		\textbf{Idiomatic Usage (Lifting multi-argument functions):}
+		\begin{lstlisting}[language=Haskell]
+(+) <$> Just 3 <*> Just 5       -- Just 8
+(+) <$> Just 3 <*> Nothing      -- Nothing
+(+) <$> Nothing <*> Just 5      -- Nothing
+
+-- Standard library helper for 2 arguments:
+liftA2 :: Applicative f => (a -> b -> c) -> f a -> f b -> f c
+liftA2 (+) (Just 3) (Just 5)    -- Just 8
+\end{lstlisting}
+	\end{frame}
+	
+	% Slide 6: Different Contexts, Different Behaviors
+	\begin{frame}[fragile]{Context Matters: \texttt{Maybe} vs. Lists}
+		\texttt{Applicative} adapts to the computational context:
+		
+		\textbf{1. \texttt{Maybe} (Short-circuiting failure):}
+		\begin{lstlisting}[language=Haskell]
+data User = User String Int
+User <$> Just "Alice" <*> Just 25    -- Just (User "Alice" 25)
+User <$> Nothing <*> Just 25         -- Nothing
+\end{lstlisting}
+		
+		\textbf{2. Lists (Non-determinism / Combinations):}
+		\begin{lstlisting}[language=Haskell]
+(+) <$> [10, 20] <*> [1, 2]
+-- [(10+1), (10+2), (20+1), (20+2)]
+-- Result: [11, 12, 21, 22]
+\end{lstlisting}
+	\end{frame}
+	
+	% Slide 7: The Big Picture (Hierarchy)
+	\begin{frame}[fragile]{The Big Picture: \texttt{Functor} $\to$ \texttt{Applicative} $\to$ \texttt{Monad}}
+		\begin{lstlisting}[language=Haskell]
+(<$>) ::   (a -> b) -> f a -> f b     -- 1-arg pure function
+(<*>) :: f (a -> b) -> f a -> f b     -- Multi-arg, independent effects
+(>>=) :: f a -> (a -> f b) -> f b     -- Sequential, dependent effects
+\end{lstlisting}
+		
+		\textbf{When to use which?}
+		\begin{itemize}
+			\item \textbf{Functor:} Transform a value without changing the context.
+			\item \textbf{Applicative:} Combine multiple \emph{independent} computations (structure is fixed upfront).
+			\item \textbf{Monad:} The result of step 1 determines what computation runs in step 2.
+		\end{itemize}
+	\end{frame}
+	
+	% Slide 8: Countdown Lab Preview
+	\begin{frame}[fragile]{\texttt{Applicative} in Expression Evaluation}
+		Assume we want to explore all possible combinations achieved via valid math expressions, starting from a list of integers:
+		
+		\begin{lstlisting}[language=Haskell]
+data Op = Add | Sub | Mul | Div
+
+apply :: Op -> Int -> Int -> Maybe Int
+apply Add x y = Just (x + y)
+apply Sub x y = if x > y then Just (x - y) else Nothing
+apply Mul x y = Just (x * y)
+apply Div x y = if y /= 0 && x `mod` y == 0 
+then Just (x `div` y) else Nothing
+
+-- Generating all candidate results from two lists of numbers:
+combine :: [Int] -> [Int] -> [Maybe Int]
+combine xs ys = apply <$> [Add, Sub, Mul, Div] <*> xs <*> ys
+\end{lstlisting}
+	\end{frame}
+	
+	\section{Fun Time!}
+	
+	\sectionframe
+	
+	\begin{frame}[fragile]{\texttt{\uppercase{Fun}ctor}s}
+		Given the following Binary Tree ADT, where data is stored only on leaves:
+		\begin{lstlisting}[language=Haskell]
+data BTree a = Leaf a | Branch (BTree a) (BTree a)
+    deriving (Show, Eq)
+\end{lstlisting}
+		write a \texttt{Functor} instance for it, i.e.:
+		\begin{itemize}
+			\item implement \texttt{fmap} for \texttt{BTree}.
+		\end{itemize}
+	\end{frame}
+
+
+	\begin{frame}[fragile]{\texttt{Applicative} Fun}
+		Given the following string validation toolkit:
+		\begin{lstlisting}[language=Haskell]
+parseNonEmpty :: String -> Maybe String
+parseNonEmpty "" = Nothing
+parseNonEmpty s  = Just s
+
+parsePositive :: Int -> Maybe Int
+parsePositive n | n > 0     = Just n
+    | otherwise = Nothing
+
+data Item = Item String Int deriving (Show)
+\end{lstlisting}
+		write a function \texttt{mkItem :: String -> Int -> Maybe Item} without using guards, \texttt{case} or \texttt{do}.
+	\end{frame}
+
+	\begin{frame}[fragile]{\texttt{Applicative} and Filtering}
+		\begin{itemize}
+			\item Using the list Applicative (\texttt{<\$>} and \texttt{<*>}), write a one-liner \texttt{validPairs :: [Int] -> [Int] -> [(Int, Int)]} that generates all pairs \texttt{(x, y)} from two lists, and then filter them so only pairs where \texttt{x > y} remain.
+			\item Consider a custom \texttt{Box} type (essentially \texttt{Identity}):
+			\begin{lstlisting}[language=Haskell]
+newtype Box a = Box a deriving (Show, Eq)
+\end{lstlisting}
+			Write both the \texttt{Functor} and \texttt{Applicative} instances for \texttt{Box}.
+		\end{itemize}
+	\end{frame}
+	
+\end{document}
