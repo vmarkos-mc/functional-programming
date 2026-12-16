@@ -1,0 +1,9 @@
+\frametitle{\texttt {Applicative} and Filtering}
+\begin{itemize}
+^^I^^I^^I\item Using the list Applicative (\texttt{<\$>} and \texttt{<*>}), write a one-liner \texttt{validPairs :: [Int] -> [Int] -> [(Int, Int)]} that generates all pairs \texttt{(x, y)} from two lists, and then filter them so only pairs where \texttt{x > y} remain.
+^^I^^I^^I\item Consider a custom \texttt{Box} type (essentially \texttt{Identity}):
+^^I^^I^^I\begin{lstlisting}[language=Haskell]
+newtype Box a = Box a deriving (Show, Eq)
+\end{lstlisting}
+^^I^^I^^IWrite both the \texttt{Functor} and \texttt{Applicative} instances for \texttt{Box}.
+^^I^^I\end{itemize}
